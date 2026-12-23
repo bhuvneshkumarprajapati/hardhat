@@ -11,7 +11,7 @@
 export type SemverVersion = [major: number, minor: number, patch: number];
 
 const VERSION_REGEX =
-  /^(\d+)\.(\d+)\.(\d+)(-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
+  /^(\d+)\.(\d+)\.(\d+)(-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
 
 export interface ParseVersionOptions {
   /**
@@ -37,7 +37,7 @@ export interface ParseVersionOptions {
  * @param version The version string to parse.
  * @param options Parsing options.
  * @returns The parsed `SemverVersion`, or `undefined` if the input does not
- * match the strict `\d+\.\d+\.\d+` shape.
+ * match the expected shape or a component exceeds the safe integer range.
  */
 export function parseVersion(
   version: string,
@@ -52,7 +52,12 @@ export function parseVersion(
     return undefined;
   }
 
-  return [Number(match[1]), Number(match[2]), Number(match[3])];
+  const components: SemverVersion = [
+    Number(match[1]),
+    Number(match[2]),
+    Number(match[3]),
+  ];
+  return components.every(Number.isSafeInteger) ? components : undefined;
 }
 
 /**
