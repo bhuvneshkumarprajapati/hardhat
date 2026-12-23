@@ -865,6 +865,15 @@ describe("Requests util", () => {
       assert.equal(await readUtf8File(destination), "file content");
     });
 
+    it("Should download to a long multibyte filename", async () => {
+      // The destination fits in 255 bytes but adding a temp prefix and suffix would exceed it.
+      const destination = path.join(tmp.path, "文".repeat(80) + ".txt");
+      interceptor.intercept(baseInterceptorOptions).reply(200, "file content");
+      await download(url, destination, undefined, dispatcher);
+
+      assert.equal(await readUtf8File(destination), "file content");
+    });
+
     it("Should throw if the request fails", async () => {
       const destination = path.join(tmp.path, "file.txt");
       interceptor
