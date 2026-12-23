@@ -1,5 +1,5 @@
 import { InvalidParameterError } from "./common-errors.js";
-import { unreachable } from "./error.js";
+import { ensureError, unreachable } from "./error.js";
 
 /**
  * Returns the minimum of two bigints.
@@ -50,9 +50,15 @@ export function toBigInt(value: number | string | bigint): bigint {
         );
       }
     // `break;` intentionally omitted. fallthrough desired.
-    case "string":
     case "bigint":
       return BigInt(value);
+    case "string":
+      try {
+        return BigInt(value);
+      } catch (error) {
+        ensureError(error, SyntaxError);
+        throw new InvalidParameterError(error.message, error);
+      }
     default:
       unreachable(
         value,
