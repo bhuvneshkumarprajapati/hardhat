@@ -404,6 +404,28 @@ describe("Requests util", () => {
       assert.deepEqual(headers, expectedHeaders);
     });
 
+    it("Should decode URL user information exactly once", async () => {
+      const { headers } = await getBaseRequestOptions(
+        "http://dev%40example.com:a%3Ab%2Fc%2521@localhost",
+      );
+
+      assert.equal(
+        headers.Authorization,
+        `Basic ${Buffer.from("dev@example.com:a:b/c%21").toString("base64")}`,
+      );
+    });
+
+    it("Should preserve a literal percent sign in URL user information", async () => {
+      const { headers } = await getBaseRequestOptions(
+        "http://user:100%@localhost",
+      );
+
+      assert.equal(
+        headers.Authorization,
+        `Basic ${Buffer.from("user:100%").toString("base64")}`,
+      );
+    });
+
     it("Should add extra headers", async () => {
       const url = "http://localhost";
       const extraHeaders = {
@@ -924,6 +946,15 @@ describe("Requests util", () => {
     it("Should return false if NO_PROXY is '*'", () => {
       setEnvVar("NO_PROXY", "*");
       assert.equal(shouldUseProxy("http://example.com"), false);
+    });
+
+    it("Should recognize fully qualified hostnames with a trailing dot", () => {
+      assert.equal(shouldUseProxy("http://localhost.:8545"), false);
+      assert.equal(shouldUseProxy("http://api.localhost."), false);
+      setEnvVar("NO_PROXY", "example.com,other.test.:443");
+      assert.equal(shouldUseProxy("https://api.example.com."), false);
+      assert.equal(shouldUseProxy("https://other.test"), false);
+      assert.equal(shouldUseProxy("http://other.test."), true);
     });
 
     it("Should handle a mix of proxied and non-proxied URLs in NO_PROXY", () => {
