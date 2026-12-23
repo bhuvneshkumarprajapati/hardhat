@@ -176,6 +176,14 @@ describe("path", () => {
       assert.equal(sanitizeFilename("com1.log"), "com1_.log");
     });
 
+    it("Should avoid Windows device names with superscript digits", () => {
+      for (const digit of ["¹", "²", "³"]) {
+        assert.equal(sanitizeFilename(`COM${digit}`), `COM${digit}_`);
+        assert.equal(sanitizeFilename(`lpt${digit}.log`), `lpt${digit}_.log`);
+      }
+      assert.equal(sanitizeFilename("COM⁴"), "COM⁴");
+    });
+
     it("Should preserve names that only contain Windows reserved device names as substrings", () => {
       assert.equal(sanitizeFilename("CONTRACT"), "CONTRACT");
       assert.equal(sanitizeFilename("XCOM1"), "XCOM1");
