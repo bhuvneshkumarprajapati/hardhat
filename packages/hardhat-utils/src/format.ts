@@ -104,12 +104,21 @@ export function formatTable(items: TableItem[]): string {
   let previousCellCount = 0; // Keep track of previous row/header cell count
   let inSection = false;
 
+  function closeSection(): void {
+    lines.push(
+      previousCellCount === 0
+        ? "╚" + "═".repeat(tableWidth) + "╝"
+        : renderSectionClose(columnWidths, previousCellCount),
+    );
+    previousCellCount = 0;
+  }
+
   for (let i = 0; i < items.length; i++) {
     const [previous, current] = [items[i - 1], items[i]];
 
     if (current.type === "title") {
       if (inSection) {
-        lines.push(renderSectionClose(columnWidths, previousCellCount));
+        closeSection();
         inSection = false;
       }
 
@@ -126,7 +135,7 @@ export function formatTable(items: TableItem[]): string {
       lines.push("╚" + "═".repeat(tableWidth) + "╝");
     } else if (current.type === "section-header") {
       if (inSection) {
-        lines.push(renderSectionClose(columnWidths, previousCellCount));
+        closeSection();
       }
 
       lines.push("╔" + "═".repeat(tableWidth) + "╗");
@@ -184,7 +193,7 @@ export function formatTable(items: TableItem[]): string {
   }
 
   if (inSection) {
-    lines.push(renderSectionClose(columnWidths, previousCellCount));
+    closeSection();
   }
 
   return lines.join("\n");

@@ -78,6 +78,7 @@ function createCapturedStream(): CapturedStream {
 }
 
 describe("spinner", { concurrency: false }, () => {
+  const originalEnv = process.env;
   let captured: CapturedStream;
   let spinner: ISpinner;
 
@@ -88,6 +89,7 @@ describe("spinner", { concurrency: false }, () => {
   }
 
   beforeEach(() => {
+    process.env = { ...originalEnv, TERM: "xterm" };
     mock.timers.enable({ apis: ["setInterval"] });
     captured = createCapturedStream();
     spinner = createSpinner({ stream: captured.stream, text: "initial" });
@@ -96,6 +98,7 @@ describe("spinner", { concurrency: false }, () => {
   afterEach(() => {
     spinner.stop();
     mock.timers.reset();
+    process.env = originalEnv;
   });
 
   describe("start", () => {
@@ -126,6 +129,20 @@ describe("spinner", { concurrency: false }, () => {
   });
 
   describe("disabled spinner behavior", () => {
+    it("should not render on a dumb terminal even with a TTY", () => {
+      process.env.TERM = "dumb";
+      const disabled = createSpinner({ stream: captured.stream });
+
+      disabled.start();
+      mock.timers.tick(FRAME_INTERVAL_MS + 1);
+      disabled.stop();
+
+      assert.equal(disabled.isEnabled, false);
+      assert.deepEqual(captured.writes, []);
+      assert.equal(captured.clearCount, 0);
+      assert.equal(captured.cursorCount, 0);
+    });
+
     it("disabled spinner does nothing on start", () => {
       const disabled = createSpinner({
         stream: captured.stream,
