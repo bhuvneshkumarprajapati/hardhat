@@ -4,7 +4,7 @@ import type * as GithubActionsCoreT from "@actions/core";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { formatError } from "./error-formatting.js";
+import { formatError, parseStackLine } from "./error-formatting.js";
 import { cleanupTestFailError } from "./node-test-error-utils.js";
 
 // We don't load github actions core on local runs
@@ -39,32 +39,51 @@ export async function annotatePR(
   });
 }
 
-function getLocation(
+export function getLocation(
   error: Error,
 ): { file: string; line: number; column: number } | undefined {
   error = cleanupTestFailError(error);
 
-  const match = error.stack?.match(/at .* \((.*):(\d+):(\d+)\)/);
-  if (match === null || match === undefined) {
-    return;
-  }
-
-  const [, file, line, column] = match;
-
   const workspace = process.env.GITHUB_WORKSPACE ?? process.cwd();
+  for (const frame of error.stack?.split("\n") ?? []) {
+    const { reference } = parseStackLine(frame);
+    if (
+      reference?.lineNumber === undefined ||
+      reference.columnNumber === undefined
+    ) {
+      continue;
+    }
 
-  const filePath = file.startsWith("file://") ? fileURLToPath(file) : file;
+    let file = reference.location;
+    if (file.startsWith("file://")) {
+      try {
+        file = fileURLToPath(file);
+      } catch {
+        // A malformed frame should not prevent subsequent annotations.
+        continue;
+      }
+    }
 
-  // The error doesn't come from the workspace
-  if (filePath.startsWith(workspace) === false) {
-    return undefined;
+    if (!path.isAbsolute(file)) {
+      continue;
+    }
+
+    const relativePath = path.relative(workspace, file);
+    if (
+      relativePath === "" ||
+      relativePath === ".." ||
+      relativePath.startsWith(".." + path.sep) ||
+      path.isAbsolute(relativePath)
+    ) {
+      continue;
+    }
+
+    return {
+      file: relativePath,
+      line: Number(reference.lineNumber),
+      column: Number(reference.columnNumber),
+    };
   }
 
-  const relativePath = path.relative(workspace, filePath);
-
-  return {
-    file: relativePath,
-    line: +line,
-    column: +column,
-  };
+  return undefined;
 }
