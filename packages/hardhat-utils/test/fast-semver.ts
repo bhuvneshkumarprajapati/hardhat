@@ -44,6 +44,28 @@ describe("fast-semver", () => {
       assert.equal(parseVersion("v1.2.3-rc.1", options), undefined);
     });
 
+    it("Should reject components that lose precision or overflow", () => {
+      const unsafe = "9007199254740993";
+      assert.equal(parseVersion(`${unsafe}.0.0`), undefined);
+      assert.equal(parseVersion(`0.${unsafe}.0`), undefined);
+      assert.equal(parseVersion(`0.0.${"9".repeat(310)}`), undefined);
+      assert.deepEqual(parseVersion(`1.2.${Number.MAX_SAFE_INTEGER}`), [
+        1,
+        2,
+        Number.MAX_SAFE_INTEGER,
+      ]);
+    });
+
+    it("Should reject empty suffix identifiers", () => {
+      for (const suffix of [".rc", "rc..1", "rc."]) {
+        assert.equal(parseVersion(`1.2.3+${suffix}`), undefined);
+        assert.equal(
+          parseVersion(`1.2.3-${suffix}`, { allowPrerelease: true }),
+          undefined,
+        );
+      }
+    });
+
     it("Should reject invalid inputs", () => {
       assert.equal(parseVersion("v1.2.3"), undefined);
       assert.equal(parseVersion("1.2"), undefined);
