@@ -1078,11 +1078,7 @@ export async function findUp(
   fileName: string,
   from?: string,
 ): Promise<string | undefined> {
-  if (from === undefined) {
-    from = process.cwd();
-  }
-
-  let currentDir = from;
+  let currentDir = path.resolve(from ?? process.cwd());
   while (true) {
     const absolutePath = path.join(currentDir, fileName);
     if (await exists(absolutePath)) {
@@ -1105,11 +1101,14 @@ export async function isBinaryFile(
   filePath: string,
   bytesToCheck = 8000,
 ): Promise<boolean> {
-  const fd = await fsPromises.open(filePath, "r");
-
   const buffer = Buffer.alloc(bytesToCheck);
-  const { bytesRead } = await fd.read(buffer, 0, bytesToCheck, 0);
-  await fd.close();
+  const fd = await fsPromises.open(filePath, "r");
+  let bytesRead: number;
+  try {
+    ({ bytesRead } = await fd.read(buffer, 0, bytesToCheck, 0));
+  } finally {
+    await fd.close();
+  }
 
   let nonPrintable = 0;
   for (let i = 0; i < bytesRead; i++) {
