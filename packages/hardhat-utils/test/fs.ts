@@ -23,6 +23,7 @@ import {
   getChangeTime,
   getRealPath,
   TrueCasePathResolver,
+  isBinaryFile,
   isDirectory,
   mkdir,
   move,
@@ -2399,7 +2400,37 @@ describe("File system utils", () => {
     });
   });
 
+  describe("isBinaryFile", () => {
+    it("Should release the file handle when sampling fails", async (t) => {
+      const filePath = path.join(tmp.path, "compiler.js");
+      await createFile(filePath);
+      const handle = await fsPromises.open(filePath, "r");
+      const failure = new Error("read failed");
+      t.mock.method(fsPromises, "open", async () => handle);
+      t.mock.method(handle, "read", async () => {
+        throw failure;
+      });
+
+      try {
+        await assert.rejects(isBinaryFile(filePath), failure);
+        assert.equal(handle.fd, -1);
+      } finally {
+        await handle.close();
+      }
+    });
+  });
+
   describe("findUp", () => {
+    it("Should return an absolute path from a relative directory", async () => {
+      const filePath = path.join(tmp.path, "file.txt");
+      await createFile(filePath);
+
+      assert.equal(
+        await findUp("file.txt", path.relative(process.cwd(), tmp.path)),
+        filePath,
+      );
+    });
+
     it("Should find a file in the current directory", async () => {
       const filePath = path.join(tmp.path, "file.txt");
       await createFile(filePath);
