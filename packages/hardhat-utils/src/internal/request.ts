@@ -62,11 +62,14 @@ export async function generateTempFilePath(filePath: string): Promise<string> {
 
   await mkdir(dir);
 
-  return path.format({
+  const suffix = crypto.randomBytes(8).toString("hex");
+  const basename = `tmp-${name}-${suffix}${ext}`;
+
+  // Common filesystems limit each path component to 255 bytes.
+  return path.join(
     dir,
-    ext,
-    name: `tmp-${name}-${crypto.randomBytes(8).toString("hex")}`,
-  });
+    Buffer.byteLength(basename) > 255 ? `tmp-${suffix}` : basename,
+  );
 }
 
 export async function getBaseRequestOptions(
