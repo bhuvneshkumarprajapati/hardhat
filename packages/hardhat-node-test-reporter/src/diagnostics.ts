@@ -18,7 +18,7 @@ export interface GlobalDiagnostics {
  * emits to report the overall status of the test run.
  *
  * If the diagnostics are not recognized, or can't be parsed effectively, they
- * are returned as `unsaidDiagnostics`, so that we can print them at the end.
+ * are returned as `unusedDiagnostics`, so that we can print them at the end.
  */
 export function processGlobalDiagnostics(
   diagnostics: Array<TestEventData["test:diagnostic"]>,
@@ -44,25 +44,27 @@ export function processGlobalDiagnostics(
       continue;
     }
 
-    const [name, numberString] = diagnostic.message.split(" ");
-    if (!(name in globalDiagnostics) || numberString === undefined) {
+    // User diagnostics can start with a summary key. Only consume a complete
+    // counter or duration, never a numeric prefix of a longer message.
+    const match = /^(\w+) (\d+(?:\.\d+)?)$/.exec(diagnostic.message);
+    if (match === null || !Object.hasOwn(globalDiagnostics, match[1])) {
       unusedDiagnostics.push(diagnostic);
       continue;
     }
 
     /* eslint-disable-next-line @typescript-eslint/consistent-type-assertions --
     We checked that this is a key of globalDiagnostics */
-    const nameAsKey = name as keyof GlobalDiagnostics;
-
-    try {
-      const value = parseFloat(numberString);
-
-      globalDiagnostics[nameAsKey] = value;
-    } catch {
-      // If this threw, the format of the diagnostic isn't what we expected,
-      // so we just print it as an unused diagnostic.
+    const name = match[1] as keyof GlobalDiagnostics;
+    const value = Number(match[2]);
+    if (
+      !Number.isFinite(value) ||
+      (name !== "duration_ms" && !Number.isSafeInteger(value))
+    ) {
       unusedDiagnostics.push(diagnostic);
+      continue;
     }
+
+    globalDiagnostics[name] = value;
   }
 
   return { globalDiagnostics, unusedDiagnostics };
