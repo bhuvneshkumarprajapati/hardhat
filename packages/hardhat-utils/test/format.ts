@@ -9,6 +9,27 @@ describe("format", () => {
       assert.equal(formatTable([]), "");
     });
 
+    it("Should close an empty section at the heading width", () => {
+      const result = formatTable([{ type: "section-header", text: "Empty" }]);
+
+      assert.equal(result, ["╔═══════╗", "║ Empty ║", "╚═══════╝"].join("\n"));
+    });
+
+    it("Should not carry column dividers into empty sections", () => {
+      const result = formatTable([
+        { type: "section-header", text: "Full" },
+        { type: "row", cells: ["a", "b"] },
+        { type: "section-header", text: "Empty" },
+        { type: "title", text: "End" },
+      ]);
+
+      assert.deepEqual(result.split("\n").slice(5, 8), [
+        "╔═══════╗",
+        "║ Empty ║",
+        "╚═══════╝",
+      ]);
+    });
+
     it("Should create a table with a title", () => {
       const result = formatTable([{ type: "title", text: "My Title" }]);
 
