@@ -82,6 +82,8 @@ for (const entry of entries) {
     // We disable github actions annotations, as they are misleading on PRs
     // otherwise.
     process.env.NO_GITHUB_ACTIONS_ANNOTATIONS = "true";
+    // Avoid a Node warning in the captured output when the parent disables color.
+    delete process.env.NO_COLOR;
     process.env.FORCE_COLOR = "1";
     const reporterStream = run(options).compose(reporter);
 
