@@ -39,11 +39,11 @@ const HTTP_PROXY_ENV_VARS: string[] = ["http_proxy", "HTTP_PROXY"];
 const NO_PROXY_ENV_VARS: string[] = ["no_proxy", "NO_PROXY"];
 
 // `URL` normalizes IPv6 loopback to `[::1]` and alternate IPv4 forms to
-// dotted decimal. Only IPv6 hostnames include brackets.
+// dotted decimal. normalizeHostname removes the IPv6 brackets.
 const LOOPBACK_HOSTNAMES: Set<string> = new Set([
   "localhost",
   "0.0.0.0",
-  "[::1]",
+  "::1",
 ]);
 
 const DEFAULT_PORTS: Map<string, number> = new Map([
@@ -127,16 +127,26 @@ export function getAuthHeader(requestUrl: string): string | undefined {
     return undefined;
   }
 
-  return `Basic ${Buffer.from(
-    `${parsedUrl.username}:${parsedUrl.password}`,
-  ).toString("base64")}`;
+  const username = decodeUserInfo(parsedUrl.username);
+  const password = decodeUserInfo(parsedUrl.password);
+  return `Basic ${Buffer.from(`${username}:${password}`).toString("base64")}`;
+}
+
+// URL keeps user information percent-encoded. Preserve legacy values with
+// malformed percent escapes instead of making previously valid requests fail.
+function decodeUserInfo(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
 }
 
 /**
  * Determines whether a url points at the loopback interface.
  */
 export function isLoopbackUrl(parsedUrl: URL): boolean {
-  const hostname = parsedUrl.hostname.toLowerCase();
+  const hostname = normalizeHostname(parsedUrl.hostname);
 
   if (LOOPBACK_HOSTNAMES.has(hostname)) {
     return true;
@@ -404,7 +414,10 @@ function describeResponseError(e: Error): void {
  * are commonly written without them.
  */
 function normalizeHostname(hostname: string): string {
-  return hostname.replace(/^\[|\]$/g, "").toLowerCase();
+  return hostname
+    .replace(/^\[|\]$/g, "")
+    .replace(/\.$/, "")
+    .toLowerCase();
 }
 
 /**
