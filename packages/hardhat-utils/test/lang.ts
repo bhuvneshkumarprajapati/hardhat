@@ -394,6 +394,21 @@ describe("lang", () => {
       assert.deepEqual(result, { a: 1 });
     });
 
+    it("Should replace non-plain values when switching to object settings", () => {
+      class Settings {
+        public legacy = true;
+      }
+
+      for (const compiler of ["0.8.24", ["0.8.24"], new Settings()]) {
+        const result = deepMerge(
+          { compiler },
+          { compiler: { version: "0.8.25" } },
+        );
+
+        assert.deepEqual(result, { compiler: { version: "0.8.25" } });
+      }
+    });
+
     it("Should merge multiple top-level keys", () => {
       const target = { x: 1, y: { z: 2 } };
       const source = { y: { w: 3 }, k: 4 };
@@ -822,6 +837,48 @@ describe("lang", () => {
 
       const boundBaz = objAsAny.baz;
       assert.equal(boundBaz(), "bar");
+    });
+
+    it("Should bind inherited methods while respecting overrides", () => {
+      class Base {
+        public read() {
+          return this.label();
+        }
+
+        public label() {
+          return "base";
+        }
+      }
+
+      class Plugin extends Base {
+        public override label() {
+          return "plugin";
+        }
+      }
+
+      const plugin = new Plugin();
+      bindAllMethods(plugin);
+      const { read } = plugin;
+      assert.equal(read(), "plugin");
+    });
+
+    it("Should leave lazy getters untouched when binding methods", () => {
+      let reads = 0;
+      const plugin = {
+        get settings() {
+          reads++;
+          return "ready";
+        },
+        read() {
+          return this.settings;
+        },
+      };
+
+      bindAllMethods(plugin);
+      assert.equal(reads, 0);
+      const { read } = plugin;
+      assert.equal(read(), "ready");
+      assert.equal(reads, 1);
     });
 
     it("Should work with objects without a prototype", () => {
