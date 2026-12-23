@@ -38,10 +38,16 @@ export function deepMergeImpl<T extends object, S extends object>(
       // Only merge plain objects, not class instances
       Object.getPrototypeOf(source[key]) === Object.prototype
     ) {
+      const existing = result[key];
+      const base =
+        isObject(existing) &&
+        Object.getPrototypeOf(existing) === Object.prototype
+          ? existing
+          : {};
       /* eslint-disable-next-line @typescript-eslint/consistent-type-assertions
       -- result[key] will have the correct type after assignment but TS can't infer it */
       result[key] = deepMergeImpl(
-        result[key] ?? {},
+        base,
         /* eslint-disable-next-line @typescript-eslint/consistent-type-assertions
         -- source[key] is known to be from S but TS can't infer it */
         source[key] as S,

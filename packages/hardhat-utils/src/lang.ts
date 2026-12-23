@@ -90,16 +90,6 @@ export async function sleep(seconds: number): Promise<void> {
  * @param obj The object, which can be an instance of a class.
  */
 export function bindAllMethods<ObjectT extends object>(obj: ObjectT): void {
-  const prototype = Object.getPrototypeOf(obj);
-  const prototypeKeys =
-    prototype !== null ? Object.getOwnPropertyNames(prototype) : [];
-
-  const keys = [...prototypeKeys, ...Object.getOwnPropertyNames(obj)];
-
-  /* eslint-disable-next-line @typescript-eslint/consistent-type-assertions --
-    typescript can't express this in a safe way, so we use any here */
-  const objAsAny = obj as any;
-
   // Exclude methods that should not be rebound (constructor, Object.prototype methods, etc.)
   const EXCLUDED_METHODS = [
     "constructor",
@@ -111,11 +101,23 @@ export function bindAllMethods<ObjectT extends object>(obj: ObjectT): void {
     "valueOf",
   ];
 
-  for (const key of keys) {
-    const val = objAsAny[key];
-    if (typeof val === "function" && !EXCLUDED_METHODS.includes(key)) {
-      objAsAny[key] = val.bind(obj);
+  // Visit the most specific definition first. Even a non-method can shadow
+  // an inherited method, and inspecting descriptors avoids invoking getters.
+  const seen = new Set(EXCLUDED_METHODS);
+  let current: object | null = obj;
+  while (current !== null && current !== Object.prototype) {
+    for (const key of Object.getOwnPropertyNames(current)) {
+      if (seen.has(key)) {
+        continue;
+      }
+      seen.add(key);
+
+      const value = Object.getOwnPropertyDescriptor(current, key)?.value;
+      if (typeof value === "function") {
+        Reflect.set(obj, key, value.bind(obj));
+      }
     }
+    current = Object.getPrototypeOf(current);
   }
 }
 
