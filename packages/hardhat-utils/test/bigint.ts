@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { min, max, toBigInt } from "../src/bigint.js";
+import { InvalidParameterError } from "../src/common-errors.js";
 
 describe("bigint", () => {
   describe("min", () => {
@@ -55,6 +56,17 @@ describe("bigint", () => {
       assert.equal(toBigInt("0"), 0n);
       assert.equal(toBigInt("1"), 1n);
       assert.equal(toBigInt("-1"), -1n);
+    });
+
+    it("Should report invalid integer strings with the parsing error as cause", () => {
+      for (const value of ["1.5", "0x", "abc"]) {
+        assert.throws(
+          () => toBigInt(value),
+          (error) =>
+            error instanceof InvalidParameterError &&
+            error.cause instanceof SyntaxError,
+        );
+      }
     });
 
     it("Should throw on non-integer numbers", () => {
